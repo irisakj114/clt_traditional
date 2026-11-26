@@ -128,7 +128,7 @@ const prefs = {
     numBlocks: 4,
     numTrials: 20,
     nEachCondition: 40,      // 每个 set size 40 trial，共 80 trial
-    nPractice: 16,           // 练习阶段不导出
+    nPractice: 8,           // 调试练习 8 trial，2 种 set size 各 4 trial
     ITI: 500,               // ms
     retentionInterval: 1000,// ms
     stimSize: 51,
