@@ -5,7 +5,8 @@
 与 index.html / clt_traditional.html 中的指导语界面保持一致：
   · 白底 + 4 面板试次序列示意图 + 中文指导语文本
   · 第 4 面板的数字 1–6 绘制在对应色块【中央】（不是色块上方）
-  · 数字按底色亮度自动取黑/白字并加反色描边，保证在纯黑/纯白色块上也可读
+  · 数字颜色统一为实验背景灰色 #808080（与 clt.js drawBackground 的 rgb(128,128,128) 一致）
+  · 色块为纯色填充，不带任何外部线条或描边
 
 运行：python gen_instruct_CLT.py
 输出：脚本同目录下的 instruct_image_CLT.png
@@ -21,6 +22,7 @@ FONTS = r"C:\Windows\Fonts"
 W, H = 1240, 780
 BG = "#ffffff"
 PANEL_BG = "#999999"
+DIGIT_COLOR = "#808080"   # 与实验背景 rgb(128,128,128) 相同
 TEXT = "#111111"
 
 
@@ -62,15 +64,10 @@ def draw_square(panel_x, x, y, color, digit=None):
     x0 = panel_x + x * SCALE
     y0 = PANEL_Y + y * SCALE
     x1, y1 = x0 + SQ, y0 + SQ
-    d.rectangle([x0, y0, x1, y1], fill=color, outline="#444444", width=1)
+    d.rectangle([x0, y0, x1, y1], fill=color)
     if digit is not None:
-        r, g, b = Image.new("RGB", (1, 1), color).getpixel((0, 0))
-        lum = 0.299 * r + 0.587 * g + 0.114 * b
-        dark = lum < 140
-        fg = "#ffffff" if dark else "#000000"
-        stroke = "#000000" if dark else "#ffffff"
-        d.text(((x0 + x1) / 2, (y0 + y1) / 2), digit, font=f_digit, fill=fg,
-               anchor="mm", stroke_width=2, stroke_fill=stroke)
+        d.text(((x0 + x1) / 2, (y0 + y1) / 2), digit, font=f_digit,
+               fill=DIGIT_COLOR, anchor="mm")
 
 
 def panel(idx, label):
@@ -97,7 +94,7 @@ panel(2, "1000ms")
 d.ellipse([PANEL_X[2] + 135 - 5, PANEL_Y + 135 - 5,
            PANEL_X[2] + 135 + 5, PANEL_Y + 135 + 5], fill="#000000")
 
-# Panel 4: 测试阵列（数字 1–6 在色块中央）
+# Panel 4: 测试阵列（数字 1–6 在色块中央，灰色数字、色块无边框）
 panel(3, "4 秒内按数字键")
 d.ellipse([PANEL_X[3] + 135 - 5, PANEL_Y + 135 - 5,
            PANEL_X[3] + 135 + 5, PANEL_Y + 135 + 5], fill="#000000")

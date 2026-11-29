@@ -56,7 +56,7 @@
 
 // 运行版本标记（与 clt.html 中 clt.js?v= 保持一致）：
 // 用于确认浏览器实际加载的是最新代码，而非缓存里的旧版本
-const CLT_BUILD = '20261129-traditional-123456-qa1';
+const CLT_BUILD = '20261129-traditional-123456-qa2';
 console.log('[CLT] build ' + CLT_BUILD + ' loaded');
 
 // 在设置页显示当前 build（确认浏览器加载的是最新代码，而非缓存中的旧版）
@@ -117,7 +117,7 @@ const prefs = {
 
 // --- CLT 反应键 / 标签字符（对应 CLT.m prefs.labelChars）---
 // 数字 123456 完全随机出现：左手放在 123，右手放在 456
-// 数字标注直接绘制在对应色块的中央，并按底色亮度自动选择黑/白字
+// 数字标注直接绘制在对应色块的中央，颜色与实验背景灰色 rgb(128,128,128) 一致
 const LABEL_CHARS = ['1', '2', '3', '4', '5', '6'];
 let trialLabels = [];   // 本试次各标签槽使用的字符索引（长度 = nItems）
 
@@ -1429,28 +1429,20 @@ function drawSquare(x, y, colorArr) {
 // CLT 专用：绘制数字标签
 // 标签槽 i（1-indexed）显示字符 LABEL_CHARS[plan.trialLabels[i-1]]，
 // 绘制在 plan.labelMap[i-1] 对应色块的中央（本版本规则：123456 标注居中）。
-// 数字颜色按该色块底色亮度自动取黑/白，并加反色描边，
-// 保证在 9 种底色（含纯黑、纯白）上都清晰可读。
-// 位置、颜色、标签都取自试次计划，保证与记忆阵列、探测阵列严格对应。
+// 数字统一使用实验背景灰色 rgb(128,128,128)（与 drawBackground 完全一致），
+// 色块为纯色填充，数字与色块都不带任何外边框或描边。
+// 位置与标签都取自试次计划，保证与记忆阵列、探测阵列严格对应。
 function drawLabels(plan) {
     ctx.font = `bold ${prefs.labelFontSize}px Arial`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 3;
-    ctx.lineJoin = 'round';
+    ctx.fillStyle = 'rgb(128,128,128)';   // 与实验背景灰色相同
 
     for (let i = 0; i < plan.setSize; i++) {
         const itemIdx = plan.labelMap[i];
         const lx = plan.locs[itemIdx].x;
         const ly = plan.locs[itemIdx].y;              // 色块中心
-        const rgb = colors_9[plan.probeColors[itemIdx]];
-        const lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
-        const darkSquare = lum < 140;
-        ctx.strokeStyle = darkSquare ? 'rgba(0,0,0,0.9)' : 'rgba(255,255,255,0.9)';
-        ctx.fillStyle = darkSquare ? 'rgb(255,255,255)' : 'rgb(0,0,0)';
-        const ch = LABEL_CHARS[plan.trialLabels[i]];
-        ctx.strokeText(ch, lx, ly);
-        ctx.fillText(ch, lx, ly);
+        ctx.fillText(LABEL_CHARS[plan.trialLabels[i]], lx, ly);
     }
 }
 
