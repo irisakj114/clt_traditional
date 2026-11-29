@@ -4,18 +4,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- 禁止缓存：避免浏览器用旧版 exp1_clt.html / exp1_clt.js 运行实验 -->
+    <!-- 禁止缓存：避免浏览器用旧版 clt.html / clt.js 运行实验 -->
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>变化定位任务 (Change Localization Task)</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <!-- 页面版本号：与 exp1_clt.js 的 EXP1_CLT_BUILD 保持一致，用于检测浏览器是否缓存了旧 exp1_clt.js -->
-    <script>
-        window.EXP1_CLT_PAGE_BUILD = '20261120traditional3';
-        window.CLT_STORAGE_BACKEND = 'supabase';
-    </script>
+    <!-- 页面版本号：与 clt.js 的 CLT_BUILD 保持一致，用于检测浏览器是否缓存了旧 clt.js -->
+    <script>window.CLT_PAGE_BUILD = '20261129-traditional-123456-qa1';</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- Excel 导出库：优先使用本地 vendor 版本（离线也能导出），失败再回退 CDN -->
     <script src="vendor/xlsx.full.min.js"></script>
@@ -31,13 +28,13 @@
     <!-- 1. 设置与被试信息阶段 -->
     <div id="setup-phase" class="screen">
         <div class="card">
-            <h1>变化定位任务</h1>
-            <p class="subtitle">请输入组别，系统将自动生成匿名被试编号</p>
-            <!-- 版本标记（build-tag）已按要求从页面移除；版本核对改看控制台的
-                 "[exp1_clt] build ... loaded" 一行，以及下方的版本不一致告警 -->
-            <!-- 版本不一致告警：浏览器缓存了旧 exp1_clt.js 时显示 -->
+            <h1>实验设置</h1>
+            <p class="subtitle">变化定位任务 — 请输入组别；未填写主试分配的匿名编号时，系统会自动生成。</p>
+            <!-- 版本标记：用于确认浏览器加载的是最新代码（被试看不到，仅设置页显示） -->
+            <p class="build-tag" id="build-tag">build</p>
+            <!-- 版本不一致告警：浏览器缓存了旧 clt.js 时显示 -->
             <p class="build-mismatch hidden" id="build-mismatch">
-                检测到页面与 exp1_clt.js 版本不一致（浏览器缓存了旧代码）。请按 Ctrl+F5 强制刷新后再开始实验。
+                检测到页面与 clt.js 版本不一致（浏览器缓存了旧代码）。请按 Ctrl+F5 强制刷新后再开始实验。
             </p>
 
             <form id="setup-form">
@@ -45,6 +42,11 @@
                     <label for="subGroup">组别 (Group)</label>
                     <input type="text" id="subGroup" inputmode="numeric" maxlength="1"
                            pattern="[012]" placeholder="0=调试；1=先做FCDT后CLT；2=先做CLT后FCDT" required>
+                </div>
+                <div class="form-group">
+                    <label for="participantCode">主试分配的匿名编号（可选）</label>
+                    <input type="text" id="participantCode" maxlength="64" autocomplete="off"
+                           pattern="[A-Za-z0-9][A-Za-z0-9_\-]{5,63}" placeholder="没有分配编号时请留空">
                 </div>
                 <div class="form-group">
                     <label for="subjectID">匿名被试编号 (Subject ID)</label>
@@ -56,18 +58,10 @@
         </div>
     </div>
 
-    <!-- 2. 指导语阶段（匹配 .m 文件 instruct_image_CLT.png 风格：白底+示意图+中文文本） -->
+    <!-- 2. 指导语阶段（白底+示意图+中文文本；数字标注位于色块中央，风格溯源 MATLAB instruct_image_CLT.png） -->
     <div id="instructions-phase" class="screen hidden match-instruct">
         <div class="instruct-container">
-            <!-- 断点续做提示：仅当检测到上次未完成进度时显示，告知将从第 N 组继续 -->
-            <div id="resume-notice" class="resume-notice hidden">
-                <p>检测到您上次未完成实验，将从上次完成后的位置继续。</p>
-                <div class="resume-choices">
-                    <button type="button" id="btn-resume" class="btn">继续上次进度</button>
-                    <button type="button" id="btn-restart" class="btn">从头重新开始</button>
-                </div>
-            </div>
-            <!-- 示意图：4 面板试次序列（注视点 500ms → 记忆阵列 250ms → 保留间隔 1000ms → 键盘选择变化位置） -->
+            <!-- 示意图：4 面板试次序列（注视点 500ms → 学习阵列 250ms → 保留间隔 1000ms → 带标签测试阵列） -->
             <div class="instruct-diagram">
                 <svg viewBox="0 0 620 195" xmlns="http://www.w3.org/2000/svg">
                     <!-- Panel 1: 注视点 (500ms) -->
@@ -76,7 +70,7 @@
                         <circle cx="75" cy="75" r="3" fill="#000000"/>
                         <text x="75" y="178" text-anchor="middle" font-family="Arial" font-size="18" fill="#000">500ms</text>
                     </g>
-                    <!-- Panel 2: 学习阵列（4/6个色块，无标签，固定250ms） -->
+                    <!-- Panel 2: 学习阵列（6色块，无标签，250ms） -->
                     <g transform="translate(156,0)">
                         <rect x="0" y="0" width="150" height="150" fill="#999999" rx="2"/>
                         <circle cx="75" cy="75" r="3" fill="#000000"/>
@@ -86,16 +80,14 @@
                         <rect x="82" y="65" width="20" height="20" fill="#ffffff"/>   <!-- 白 -->
                         <rect x="22" y="100" width="20" height="20" fill="#0000ff"/>   <!-- 蓝 -->
                         <rect x="95" y="95" width="20" height="20" fill="#ffff00"/>   <!-- 黄 -->
-                        <text x="75" y="143" text-anchor="middle" font-family="Arial" font-size="12" fill="#000">4/6个</text>
-                        <text x="75" y="178" text-anchor="middle" font-family="Arial" font-size="13" fill="#000">250ms</text>
+                        <text x="75" y="178" text-anchor="middle" font-family="Arial" font-size="18" fill="#000">250ms</text>
                     </g>
-                    <!-- Panel 3: 保留间隔 (1000ms，保持注视点) -->
+                    <!-- Panel 3: 保留间隔 (1000ms，保留注视点) -->
                     <g transform="translate(312,0)">
                         <rect x="0" y="0" width="150" height="150" fill="#999999" rx="2"/>
-                        <circle cx="75" cy="75" r="3" fill="#000000"/>
                         <text x="75" y="178" text-anchor="middle" font-family="Arial" font-size="18" fill="#000">1000ms</text>
                     </g>
-                    <!-- Panel 4: 测试阵列（#1变为橙色；使用固定空间映射键盘作答） -->
+                    <!-- Panel 4: 带标签测试阵列（6色块+数字标签位于色块中央，#1变为橙色） -->
                     <g transform="translate(468,0)">
                         <rect x="0" y="0" width="150" height="150" fill="#999999" rx="2"/>
                         <circle cx="75" cy="75" r="3" fill="#000000"/>
@@ -106,27 +98,28 @@
                         <rect x="82" y="65" width="20" height="20" fill="#ffffff"/>   <!-- 白 -->
                         <rect x="22" y="100" width="20" height="20" fill="#0000ff"/>   <!-- 蓝 -->
                         <rect x="95" y="95" width="20" height="20" fill="#ffff00"/>   <!-- 黄 -->
-                        <text x="75" y="178" text-anchor="middle" font-family="Arial" font-size="15" fill="#000">键盘按键点击</text>
+                        <!-- 数字标签（画在色块中央）：123456 完全随机出现；按底色亮度配黑/白字与反色描边 -->
+                        <g font-family="Arial" font-size="12" font-weight="bold" text-anchor="middle" paint-order="stroke">
+                            <text x="38" y="32" fill="#000000" stroke="#ffffff" stroke-width="0.8">1</text>
+                            <text x="108" y="32" fill="#ffffff" stroke="#000000" stroke-width="0.8">2</text>
+                            <text x="60" y="76" fill="#000000" stroke="#ffffff" stroke-width="0.8">3</text>
+                            <text x="92" y="79" fill="#000000" stroke="#ffffff" stroke-width="0.8">4</text>
+                            <text x="32" y="114" fill="#ffffff" stroke="#000000" stroke-width="0.8">5</text>
+                            <text x="105" y="109" fill="#000000" stroke="#ffffff" stroke-width="0.8">6</text>
+                        </g>
                     </g>
                 </svg>
             </div>
-            <!-- 键盘版指导语 -->
+            <!-- 指导语文本（数字 123456 标注在色块中央，与 instruct_image_CLT.png 一致） -->
             <div class="instruct-text">
                 <p class="instruct-title">欢迎参加本次实验！</p>
                 <div class="instruct-body">
-                    <p>记忆阶段您将会看到【4/6个色块】出现在注视点周围八个斜向方位中的随机位置</p>
+                    <p>记忆阶段您将会看到【4/6个色块】出现在以注视点为中心、半径与原始版本一致的圆周位置</p>
                     <p>请集中注意力记住所有色块的颜色和位置</p>
-                    <p>记忆阵列固定呈现250毫秒，请集中注意力记住所有色块的颜色和位置</p>
                     <div class="blank-line"></div>
-                    <p>请判断探测阶段出现的色块中，哪一个【颜色】发生了变化</p>
-                    <p>请根据色块所在的位置按对应键盘按键，选择您认为发生变化的色块</p>
-                    <p>按键与空间位置固定对应，测试画面不会在色块上标注按键</p>
-                    <p>请记住：色块只会出现在注视点周围的八个斜向方位，不会正好位于水平线或垂直线上</p>
-                    <p>八个方位依次为：左上偏上、左上偏中、右上偏上、右上偏中、左下偏中、左下偏下、右下偏中、右下偏下</p>
-                    <p>按键规则固定为：左上偏上按【T】，左上偏中按【I】，右上两个方位按【F】；左下两个方位按【K】，右下偏中按【V】，右下偏下按【M】</p>
-                    <p>每个试次只会出现其中4或6个色块；探测画面不会在色块上标注按键</p>
-                    <p>练习时请先熟悉这组六键规则，正式实验中规则始终不变</p>
-                    <p>请在保证正确的前提下尽快做出反应</p>
+                    <p>请判断探测阶段出现的色块哪一个【颜色】或【位置】发生了变化</p>
+                    <p>注意观察该色块【中央的数字】并按下对应的【数字键盘】</p>
+                    <p>数字123456将【完全随机】出现，请将左手放在123，右手放在456</p>
                     <p>请在<b>4 秒内</b>做出反应，超时将视为未作答</p>
                     <div class="blank-line"></div>
                     <p style="font-weight:bold;">请仔细阅读指导语，理解后按【SPACE】键【开始练习】</p>
@@ -147,7 +140,7 @@
             <p class="rest-nudge">请继续认真进行实验</p>
             <div class="rest-slot">
                 <!-- 倒计时数字（强制休息期间显示，此时按 SPACE 无效） -->
-                <p class="rest-countdown" id="rest-countdown">15</p>
+                <p class="rest-countdown" id="rest-countdown">30</p>
                 <!-- 倒计时结束后的等待画面：可继续休息，或按 SPACE 进入下一组（单行显示） -->
                 <div id="rest-wait" class="hidden">
                     <p class="rest-hint">您可以继续休息或按【SPACE】开始下一组实验</p>
@@ -156,7 +149,7 @@
         </div>
     </div>
 
-    <!-- 6. 上传/保存数据阶段 -->
+    <!-- 5. 上传/保存数据阶段 -->
     <div id="upload-phase" class="screen hidden">
         <div class="message-center">
             <h1>正在处理数据...</h1>
@@ -170,22 +163,22 @@
         <div class="end-center">
             <p class="end-thanks">感谢您参与本次实验！</p>
             <p class="end-line">数据审核通过后将发放被试费</p>
-            <p class="end-line">请检查数据是否自动下载，如已下载请关闭此页面，如未自动下载，请点击下方链接。</p>
         </div>
         <!-- 手动下载入口：部分浏览器/内嵌预览不遵循 download 文件名（会存成随机名或无扩展名），
-             这里始终保留一个按正确文件名保存的链接（不再隐藏），与上方提示语对应 -->
-        <div class="end-download" id="manual-download">
-            <span>点此下载数据文件：</span>
+             这里始终保留一个按正确文件名保存的链接，仅实验者会用到 -->
+        <div class="end-download hidden" id="manual-download">
+            <span>数据文件未自动保存？点此下载：</span>
             <a id="manual-download-link" href="#" download>data.xlsx</a>
         </div>
-        <!-- 仅在数据上传/保存异常时显示（正常情况下隐藏，不干扰结束语画面） -->
-        <p class="end-status hidden" id="finished-text"></p>
+        <!-- 本地与服务器保存互不阻塞，分别显示各自状态。 -->
+        <div class="end-status" id="finished-text" role="status" aria-live="polite">
+            <div id="local-save-status"></div>
+            <div id="cloud-save-status"></div>
+        </div>
     </div>
 
-    <!-- 版本号用于强制刷新浏览器缓存，每次修改 exp1_clt.js 后请同步递增 -->
-    <script src="src/storage/supabase-storage.js"></script>
-    <script src="src/storage/index.js"></script>
-    <script src="exp1_clt_traditional.js?v=20261120traditional3"></script>
+    <!-- 版本号用于强制刷新浏览器缓存，每次修改 clt.js 后请同步递增 -->
+    <script src="clt.js?v=20261129-traditional-123456-qa1"></script>
 </body>
 
 </html>
