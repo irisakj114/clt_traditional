@@ -7,6 +7,7 @@
   · 第 4 面板的数字 1–6 绘制在对应色块【中央】（不是色块上方）
   · 数字颜色统一为实验背景灰色 #808080（与 clt.js drawBackground 的 rgb(128,128,128) 一致）
   · 色块为纯色填充，不带任何外部线条或描边
+  · 数字字号 23px（实验 canvas 为 16px）；灰字在黑色色块上对比度 5.32:1，清晰可辨
 
 运行：python gen_instruct_CLT.py
 输出：脚本同目录下的 instruct_image_CLT.png
@@ -37,7 +38,7 @@ f_title = font("msyhbd.ttc", 30)
 f_body = font("msyh.ttc", 23)
 f_bold = font("msyhbd.ttc", 23)
 f_panel = font("msyh.ttc", 21)
-f_digit = font("arialbd.ttf", 26)
+f_digit = font("arialbd.ttf", 23)
 
 img = Image.new("RGB", (W, H), BG)
 d = ImageDraw.Draw(img)
@@ -108,7 +109,7 @@ LINES = [
     ("", False),
     ("请判断探测阶段出现的色块哪一个【颜色】或【位置】发生了变化", False),
     ("注意观察该色块【中央的数字】并按下对应的【数字键盘】", False),
-    ("数字123456将【完全随机】出现，请将左手放在123，右手放在456", False),
+    ("数字123456将【完全随机】出现", False),
     ("请在 4 秒内做出反应，超时将视为未作答", False),
     ("", False),
     ("请仔细阅读指导语，理解后按【SPACE】键【开始练习】", True),

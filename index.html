@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <!-- 页面版本号：与 clt.js 的 CLT_BUILD 保持一致，用于检测浏览器是否缓存了旧 clt.js -->
-    <script>window.CLT_PAGE_BUILD = '20261129-traditional-123456-qa2';</script>
+    <script>window.CLT_PAGE_BUILD = '20261129-traditional-123456-qa3';</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- Excel 导出库：优先使用本地 vendor 版本（离线也能导出），失败再回退 CDN -->
     <script src="vendor/xlsx.full.min.js"></script>
@@ -99,7 +99,7 @@
                         <rect x="22" y="100" width="20" height="20" fill="#0000ff"/>   <!-- 蓝 -->
                         <rect x="95" y="95" width="20" height="20" fill="#ffff00"/>   <!-- 黄 -->
                         <!-- 数字标签（画在色块中央）：123456 完全随机出现；颜色与实验背景灰色 #808080 一致，无描边 -->
-                        <g font-family="Arial" font-size="12" font-weight="bold" text-anchor="middle" fill="#808080">
+                        <g font-family="Arial" font-size="11" font-weight="bold" text-anchor="middle" fill="#808080">
                             <text x="38" y="32">1</text>
                             <text x="108" y="32">2</text>
                             <text x="60" y="76">3</text>
@@ -119,7 +119,7 @@
                     <div class="blank-line"></div>
                     <p>请判断探测阶段出现的色块哪一个【颜色】或【位置】发生了变化</p>
                     <p>注意观察该色块【中央的数字】并按下对应的【数字键盘】</p>
-                    <p>数字123456将【完全随机】出现，请将左手放在123，右手放在456</p>
+                    <p>数字123456将【完全随机】出现</p>
                     <p>请在<b>4 秒内</b>做出反应，超时将视为未作答</p>
                     <div class="blank-line"></div>
                     <p style="font-weight:bold;">请仔细阅读指导语，理解后按【SPACE】键【开始练习】</p>
@@ -178,7 +178,7 @@
     </div>
 
     <!-- 版本号用于强制刷新浏览器缓存，每次修改 clt.js 后请同步递增 -->
-    <script src="clt.js?v=20261129-traditional-123456-qa2"></script>
+    <script src="clt.js?v=20261129-traditional-123456-qa3"></script>
 </body>
 
 </html>

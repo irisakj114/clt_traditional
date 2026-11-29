@@ -56,7 +56,7 @@
 
 // 运行版本标记（与 clt.html 中 clt.js?v= 保持一致）：
 // 用于确认浏览器实际加载的是最新代码，而非缓存里的旧版本
-const CLT_BUILD = '20261129-traditional-123456-qa2';
+const CLT_BUILD = '20261129-traditional-123456-qa3';
 console.log('[CLT] build ' + CLT_BUILD + ' loaded');
 
 // 在设置页显示当前 build（确认浏览器加载的是最新代码，而非缓存中的旧版）
@@ -112,11 +112,11 @@ const prefs = {
     minDist: 51 * 2.5,
     fixationSize: 8,
     breakLength: 0.25,              // 分钟 = 15 秒，与原始 exp1_clt 一致
-    labelFontSize: 18
+    labelFontSize: 16
 };
 
 // --- CLT 反应键 / 标签字符（对应 CLT.m prefs.labelChars）---
-// 数字 123456 完全随机出现：左手放在 123，右手放在 456
+// 数字 123456 完全随机出现，标注在对应色块的中央
 // 数字标注直接绘制在对应色块的中央，颜色与实验背景灰色 rgb(128,128,128) 一致
 const LABEL_CHARS = ['1', '2', '3', '4', '5', '6'];
 let trialLabels = [];   // 本试次各标签槽使用的字符索引（长度 = nItems）
@@ -1431,6 +1431,7 @@ function drawSquare(x, y, colorArr) {
 // 绘制在 plan.labelMap[i-1] 对应色块的中央（本版本规则：123456 标注居中）。
 // 数字统一使用实验背景灰色 rgb(128,128,128)（与 drawBackground 完全一致），
 // 色块为纯色填充，数字与色块都不带任何外边框或描边。
+// 字号 16px：已做可辨认性检测，黑色色块上亮度对比度 5.32:1（WCAG AA 文本标准），清晰可辨。
 // 位置与标签都取自试次计划，保证与记忆阵列、探测阵列严格对应。
 function drawLabels(plan) {
     ctx.font = `bold ${prefs.labelFontSize}px Arial`;
