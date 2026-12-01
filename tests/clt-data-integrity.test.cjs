@@ -234,8 +234,8 @@ test('两个入口都对齐匿名输入与新构建版本，仍加载同一脚�
     for (const file of ['index.html', 'clt_traditional.html']) {
         const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
         assert.match(html, /id="participantCode"/);
-        assert.match(html, /clt\.js\?v=20261129-traditional-123456-qa3/);
-        assert.match(html, /CLT_PAGE_BUILD = '20261129-traditional-123456-qa3'/);
+        assert.match(html, /clt\.js\?v=20261201-traditional-123456-qa4/);
+        assert.match(html, /CLT_PAGE_BUILD = '20261201-traditional-123456-qa4'/);
     }
 });
 

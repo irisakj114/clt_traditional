@@ -56,7 +56,7 @@
 
 // 运行版本标记（与 clt.html 中 clt.js?v= 保持一致）：
 // 用于确认浏览器实际加载的是最新代码，而非缓存里的旧版本
-const CLT_BUILD = '20261129-traditional-123456-qa3';
+const CLT_BUILD = '20261201-traditional-123456-qa4';
 console.log('[CLT] build ' + CLT_BUILD + ' loaded');
 
 // 在设置页显示当前 build（确认浏览器加载的是最新代码，而非缓存中的旧版）
@@ -289,12 +289,13 @@ document.getElementById('start-btn').addEventListener('click', async () => {
     p.debugMode = subGroupValue === '0';
     console.log(p.debugMode ? '[CLT] 调试模式：仅本地导出' : '[CLT] 正式模式');
 
-    // 调试模式：练习、正式实验流程、block 间休息等全部与正式实验完全一致，
-    // 唯一差异是每个 block 的试次数由 35 降为 5（4 block × 5 = 20 trial，SS4/SS6 各 10）；
+    // 调试模式：跳过练习，直接进正式流程；8 试次分 2 组、每组 4 试次（SS4/SS6 各半），
+    // block 间休息与正确率显示与正式实验一致，仅允许倒计时未结束时按 SPACE 跳过；
     // 被试编号与随机种子一并固定为 1111（导出文件名也是 1111.xlsx），便于识别与复现
     if (p.debugMode) {
-        prefs.numTrials = 5;
-        prefs.nEachSS = 10;
+        prefs.numBlocks = 2;
+        prefs.numTrials = 4;
+        prefs.nEachSS = 4;
         p.subjectID = '1111';
         p.rndSeed = 1111;
         subjectIDInput.value = '1111'; // 设置页同步显示，与导出文件名一致
@@ -342,7 +343,9 @@ window.addEventListener('keydown', (e) => {
     }
     if (experimentPhase === 'instructions' && (e.code === 'Space' || e.key === ' ')) {
         e.preventDefault();
-        startPractice();
+        // 调试组跳过练习，直接进正式流程。
+        if (p.debugMode) startFormal();
+        else startPractice();
     } else if (experimentPhase === 'practice_response') {
         let slot = keyToLabelSlot(e.key);
         if (slot > 0) {
@@ -359,9 +362,10 @@ window.addEventListener('keydown', (e) => {
             recordResponse(slot, e.key);
         }
     } else if (experimentPhase === 'break_countdown' || experimentPhase === 'break_wait') {
-        // 休息阶段：强制倒计时期间按 SPACE 无效；
-        // 倒计时结束后按 SPACE 进入下一组（无「继续休息」按钮，也无 ESC 退出）
-        if (experimentPhase === 'break_wait' && (e.code === 'Space' || e.key === ' ')) {
+        // 正式组：强制倒计时期间按 SPACE 无效，结束后按 SPACE 进入下一组；
+        // 调试组：倒计时未结束也允许按 SPACE 跳过，便于快速走通完整流程。
+        if ((e.code === 'Space' || e.key === ' ') &&
+            (experimentPhase === 'break_wait' || p.debugMode)) {
             e.preventDefault();
             nextBlock();
         }
@@ -633,9 +637,31 @@ function endPractice() {
 // ============================================================
 //  正式实验阶段
 // ============================================================
+// 调试模式试次计划：8 试次 = 2 组 × 4 试次；每组内 SS4 × 2 + SS6 × 2，
+// 全场两种 set size 各半，每种实验条件在每组内 2 trial。
+function buildDebugTrials() {
+    const trials = [];
+    for (let block = 0; block < 2; block++) {
+        const cell = [];
+        for (let ss of prefs.setSizes) {
+            for (let i = 0; i < 2; i++) cell.push({ setSize: ss, change: 1 });
+        }
+        shuffleArray(cell);
+        trials.push(...cell);
+    }
+    return trials;
+}
+
 function startFormal() {
     // 正式随机流独立于练习；同一匿名编号与构建版本可复现顺序。
     seedRandom(p.rndSeed + 7919);
+    // 调试组：跳过练习，8 试次分 2 组、每组 4 试次（SS4/SS6 各半）。
+    if (p.debugMode) {
+        allFormalTrials = buildDebugTrials();
+        currentBlock = 1;
+        startBlock();
+        return;
+    }
     // 正式组为 SS4×40 + SS6×40，随机顺序，全部为 change。
     let allSS = [];
     let nEachSS = prefs.nEachSS;
