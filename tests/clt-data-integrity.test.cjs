@@ -91,6 +91,7 @@ function harness({ group = '1', code = 'Study_ABC123', failFullRow = false,
             setPhase(v) { experimentPhase = v; }, phase() { return experimentPhase; },
             sequence() { startBlock = () => {}; return () => { startFormal(); return allFormalTrials; }; },
             seedInternals(n) { seedRandom(n); },
+            taskAccuracyPct() { return taskAccuracyPct(); },
             setActive(v) {
                 trialPlan = { setSize: 4, labelMap: [2, 0, 3, 1], changeIdx: 2, probeColors: [0, 1, 8, 3] };
                 applyPlanToGlobals({ ...trialPlan, memColors: [0, 1, 2, 3], newColor: 8, correctLabel: 1, trialLabels: [0, 1, 2, 3] });
@@ -156,13 +157,13 @@ test('组别 0 路径既不初始化也不写入 Supabase，完成后本地导�
     await h.start();
     h.fixture.setData([row(1, 0.4)]);
     await h.fixture.finishExperiment();
-    assert.equal(h.fixture.getP().subjectID, '1111');
+    assert.equal(h.fixture.getP().subjectID, '00000');
     assert.equal(h.getInitialize(), 0);
     assert.equal(h.writes.length, 0);
     assert.equal(h.sheets.downloads, 1);
 });
 
-test('正式组可以使用同一匿名编号且顺序可复现；保留大小、80 试次和确定种子', async () => {
+test('正式组可以使用同一匿名编号且顺序可复现；保留大小、60 试次和确定种子', async () => {
     const a = harness();
     const b = harness();
     await a.start();
@@ -176,18 +177,42 @@ test('正式组可以使用同一匿名编号且顺序可复现；保留大小�
     assert.equal(a.fixture.getP().subjectID, 'Study_ABC123');
     assert.equal(a.fixture.getP().rndSeed, b.fixture.getP().rndSeed);
     assert.deepEqual(x, y);
-    assert.equal(x.length, 80);
-    assert.equal(x.filter(r => r.setSize === 4).length, 40);
-    assert.equal(x.filter(r => r.setSize === 6).length, 40);
+    assert.equal(x.length, 60);
+    assert.equal(x.filter(r => r.setSize === 4).length, 30);
+    assert.equal(x.filter(r => r.setSize === 6).length, 30);
     assert.equal(a.getInitialize(), 1);
 });
 
 test('未分配编号时，页面预览与实际提交保持同一个自动编号', async () => {
     const h = harness({ code: '' });
     const expected = h.elements.get('subjectID').value;
-    assert.match(expected, /^1_[0-9]{3}_[a-z0-9]{3}$/);
+    assert.match(expected, /^T\d{5}$/);
     await h.start();
     assert.equal(h.fixture.getP().subjectID, expected);
+});
+
+test('调试模式共 24 个正式试次：SS4 与 SS6 各 12 次，且跳过练习', async () => {
+    const h = harness({ group: '0' });
+    await h.start();
+    const seq = h.fixture.sequence();
+    h.fixture.seedInternals(1111);
+    const trials = seq();
+    assert.equal(trials.length, 24);
+    assert.equal(trials.filter(r => r.setSize === 4).length, 12);
+    assert.equal(trials.filter(r => r.setSize === 6).length, 12);
+});
+
+test('任务总正确率排除中断试次', () => {
+    const h = harness();
+    h.fixture.setData([
+        { accuracy: 1, TrialStatus: 'valid' },
+        { accuracy: 0, TrialStatus: 'valid' },
+        { accuracy: null, TrialStatus: 'interrupted' }
+    ]);
+    h.fixture.stopDraw();
+    h.fixture.mockExport(() => {});
+    const acc = h.fixture.taskAccuracyPct();
+    assert.equal(acc, 50);
 });
 
 test('正式组保留旧表基础字段兼容，但回退时明显提示，应保留本地完整文件', async () => {
@@ -234,7 +259,7 @@ test('两个入口都对齐匿名输入与新构建版本，仍加载同一脚�
     for (const file of ['index.html', 'clt_traditional.html']) {
         const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
         assert.match(html, /id="participantCode"/);
-        assert.match(html, /clt\.js\?v=20261201-traditional-123456-qa4/);
+        assert.match(html, /clt\.js\?v=20261201-exp0clt1/);
         assert.match(html, /CLT_PAGE_BUILD = '20261201-traditional-123456-qa4'/);
     }
 });

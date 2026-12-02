@@ -5,7 +5,7 @@
 //
 // 实验设计：
 //   2×1 设计：set size (4, 6)，所有试次均为 change trial
-//   SS4 和 SS6 各 40 trial，共 80 trial，均分到 4 个 block（每 block 20 trial）
+//   SS4 和 SS6 各 30 trial，共 60 trial，均分到 3 个 block（每 block 20 trial）
 //   练习 8 trial（2 种 set size × 4）
 //
 // 试次结构：
@@ -15,13 +15,13 @@
 //   4. 测试阵列         (正式试次 4000 ms) 显示注视点
 //
 // Block 规则：
-//   4 个 block，每 block 20 trial；block 间强制休息至少 15 秒（含倒计时），
+//   3 个 block，每 block 20 trial；block 间强制休息至少 15 秒（含倒计时），
 //   倒计时结束后显示「您可以继续休息或按【SPACE】开始下一组实验」，按 SPACE 进入下一组
-//   不设「低正确率自动结束」：无论正确率高低，实验都完整跑完 4 个 block
+//   不设「低正确率自动结束」：无论正确率高低，实验都完整跑完 3 个 block
 //   低正确率只做标记：set size = 4 的平均正确率低于 50% 时，
 //   在导出文件名最前面加 F（如 F20260910_1234567890.xlsx）
 //
-// 调试模式（组别 0）：每组 5 试次，共 20 正式试次；编号与种子固定为 1111，仅导出本地文件。
+// 调试模式（组别 0）：每组 8 试次，共 24 正式试次；编号与种子固定为 00000，仅导出本地文件。
 //
 // 导出（Excel，3 个 sheet，调试模式与正式实验规则完全一致）：
 //   文件名：正式实验 = 实验日期_被试编号（YYYYMMDD_编号），
@@ -82,6 +82,8 @@ let supabaseClient = null;
 const SUPABASE_URL = "https://rnfwxphdzvonoiduidsg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_kdXRnhVgTwsfgrrzO0ok8A_PZOKfHZK";
 const EXPERIMENT_VERSION = 'clt_traditional';
+const EXPERIMENT_NAME = 'traditional';
+const EXPERIMENT_TYPE = 'traditional';
 const SESSION_ID = (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function')
     ? globalThis.crypto.randomUUID()
     : 'session-' + Date.now() + '-' + Math.random().toString(16).slice(2);
@@ -101,10 +103,10 @@ let ss4LowAccuracyFlag = false;
 // --- 实验参数（对应 CLT.m getPreferences） ---
 const prefs = {
     setSizes: [4, 6],
-    numBlocks: 4,
+    numBlocks: 3,
     numTrials: 20,
-    nEachSS: 40,            // 每个 set size 40 trial
-    nPractice: 8,           // 调试练习 8 trial，2 种 set size 各 4 trial
+    nEachSS: 30,            // 每个 set size 30 trial，共 60 trial
+    nPractice: 8,           // 练习 8 trial（2 种 set size × 4）
     ITI: 500,               // ms
     studyDuration: 250,     // ms（对应 MATLAB studyDuration）
     retentionInterval: 1000,// ms
@@ -114,6 +116,11 @@ const prefs = {
     breakLength: 0.25,              // 分钟 = 15 秒，与原始 exp1_clt 一致
     labelFontSize: 16
 };
+
+// 调试模式仅缩短实际运行序列；不改动正式实验的参数基线。
+// 调试模式与正式实验保持相同的 3 block / 20 trials 结构，仅缩短为 24 个正式试次。
+let runtimeNumBlocks = prefs.numBlocks;
+let runtimeNumTrials = prefs.numTrials;
 
 // --- CLT 反应键 / 标签字符（对应 CLT.m prefs.labelChars）---
 // 数字 123456 完全随机出现，标注在对应色块的中央
@@ -125,6 +132,21 @@ const colors_9 = [
     [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0],
     [255, 0, 255], [0, 255, 255], [255, 255, 255], [0, 0, 0], [255, 128, 0]
 ];
+
+// 变化色均衡分配：无论 set size 是多少，变化色在 9 色调色板中尽量均等机会。
+let changeColorBalance = new Array(colors_9.length).fill(0);
+function resetChangeColorBalance() {
+    changeColorBalance = new Array(colors_9.length).fill(0);
+}
+function pickBalancedChangeColor(availablePool) {
+    if (!availablePool || availablePool.length === 0) return 0;
+    const sorted = availablePool.slice().sort((a, b) => changeColorBalance[a] - changeColorBalance[b] || a - b);
+    const minCount = changeColorBalance[sorted[0]];
+    const candidates = sorted.filter(c => changeColorBalance[c] === minCount);
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    changeColorBalance[pick]++;
+    return pick;
+}
 
 // --- PRNG ---
 let seed = 1;
@@ -192,11 +214,11 @@ function resolveParticipantID(group, code) {
 
 function generateSubjectID(subGroupValue) {
     const group = normalizeDigits(subGroupValue);
-    if (group === '0') return '1111';
-    const order = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
-    const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    const suffix = Array.from({ length: 3 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('');
-    return `${group}_${order}_${suffix}`;
+    if (group === '0') return '00000';
+    const g = group === '1' ? 'T' : 'C';
+    let digits = '';
+    for (let i = 0; i < 5; i++) digits += String(Math.floor(Math.random() * 10));
+    return g + digits;
 }
 function updateSubjectID() {
     const group = readSubGroup();
@@ -264,20 +286,19 @@ document.getElementById('start-btn').addEventListener('click', async () => {
     p.subIdCard = '';
     p.subPhone = '';
 
-    // 组别：两个范式的先后顺序（被试间变量），只接受 1 或 2。
-    // HTML 侧已用 pattern="[12]" + required 做第一层拦截，这里再显式校验一次：
-    // 一是兜住全角数字与粘贴带空格的情况，二是把合法取值告诉被试（页面上不写）。
+    // 合并会话使用外壳确定的组别和共享编号；独立页面按自身表单校验。
+    const mergedSession = window.CDTMerged && window.CDTMerged.isMerged() ? window.CDTMerged.readSession() : null;
     const subGroupValue = readSubGroup();
-    if (!/^[012]$/.test(subGroupValue)) {
-        alert('组别填写有误，请按主试安排填写：\n' + GROUP_LABELS[1] + '\n' + GROUP_LABELS[2]);
+    if (!mergedSession && !/^[012]$/.test(subGroupValue)) {
+        alert('组别填写有误，请选择 T/C；调试请在被试编号栏输入 00000。');
         const subGroupInput = document.getElementById('subGroup');
         if (subGroupInput && subGroupInput.focus) subGroupInput.focus();
         return;
     }
-    p.subGroup = Number(subGroupValue);
+    p.subGroup = mergedSession ? Number(mergedSession.group) : Number(subGroupValue);
 
-    // 可选的研究团队编号仅用于匿名配对；留空仍自动编号。
-    p.subjectID = resolveParticipantID(subGroupValue, participantCodeInput ? participantCodeInput.value : '');
+    // 可选研究编号仅用于独立页面；合并会话使用外壳共享编号。
+    p.subjectID = mergedSession ? mergedSession.subjectID : resolveParticipantID(subGroupValue, participantCodeInput ? participantCodeInput.value : '');
     if (!p.subjectID) {
         alert('请填写主试分配的 6–64 位匿名编号，或留空自动生成。');
         return;
@@ -286,25 +307,27 @@ document.getElementById('start-btn').addEventListener('click', async () => {
     p.rndSeed = p.subGroup === 0 ? 1111 : participantSeed(p.subjectID);
     p.saveLocal = true; // 保存到本地始终开启（复选框已隐藏，网页端数据库 + 本地均保存）
 
-    p.debugMode = subGroupValue === '0';
+    p.debugMode = mergedSession ? !!mergedSession.debugMode : subGroupValue === '0';
     console.log(p.debugMode ? '[CLT] 调试模式：仅本地导出' : '[CLT] 正式模式');
 
-    // 调试模式：跳过练习，直接进正式流程；8 试次分 2 组、每组 4 试次（SS4/SS6 各半），
-    // block 间休息与正确率显示与正式实验一致，仅允许倒计时未结束时按 SPACE 跳过；
-    // 被试编号与随机种子一并固定为 1111（导出文件名也是 1111.xlsx），便于识别与复现
+    // 调试模式跳过练习，运行 20 个正式试次，2 个 block × 10 次。
+    // block 间正确率反馈和休息机制与正式实验一致；调试可提前按 SPACE 跳过倒计时。
+    runtimeNumBlocks = 4;
+    runtimeNumTrials = 20;
     if (p.debugMode) {
-        prefs.numBlocks = 2;
-        prefs.numTrials = 4;
-        prefs.nEachSS = 4;
-        p.subjectID = '1111';
-        p.rndSeed = 1111;
-        subjectIDInput.value = '1111'; // 设置页同步显示，与导出文件名一致
+        runtimeNumBlocks = 2;
+        runtimeNumTrials = 10;
+        if (!mergedSession) {
+            p.subjectID = '00000';
+            p.rndSeed = participantSeed(p.subjectID);
+            if (subjectIDInput) subjectIDInput.value = '00000';
+        }
     }
 
     seedRandom(p.rndSeed);
 
     try {
-        if (!p.debugMode && SUPABASE_URL !== "YOUR_SUPABASE_URL_HERE") {
+        if (!p.debugMode && !mergedSession && SUPABASE_URL !== "YOUR_SUPABASE_URL_HERE") {
             supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
                 auth: { persistSession: false }
             });
@@ -455,7 +478,8 @@ function verifyProbePlan(plan) {
 // 生成一次试次的完整视觉计划
 //   记忆阵列：从 9 色调色板中不重复地随机取 setSize 个颜色
 //   探测阵列：复制记忆阵列颜色，只把「变化方块」换成新颜色 → 恰好 1 个方块变色
-//   新颜色  ：只能从「记忆阵列中没出现过的颜色」里挑，严格排除，无兜底放宽
+//   新颜色  ：只能从「记忆阵列中没出现过的颜色」里挑，严格排除，无兜底放宽；
+//             在所有 change 试次中，变化色在 9 色中尽量均等分布。
 function buildProbePlan(setSize) {
     let colorIndexArr = [0, 1, 2, 3, 4, 5, 6, 7, 8];
     shuffleArray(colorIndexArr);
@@ -466,7 +490,7 @@ function buildProbePlan(setSize) {
     // 变化方块：随机 1 个
     const changeIdx = randInt(0, setSize - 1);
 
-    // 新颜色：排除记忆阵列出现过的全部颜色
+    // 新颜色：排除记忆阵列出现过的全部颜色，并在剩余颜色中按全局均衡计数器选取
     let newColorPool = [];
     for (let c = 0; c < colors_9.length; c++) {
         if (!memColors.includes(c)) newColorPool.push(c);
@@ -476,7 +500,7 @@ function buildProbePlan(setSize) {
         // 保留防御但不放宽条件（绝不退回记忆阵列已用的颜色）
         throw new Error('buildProbePlan: 调色板颜色不足，无法选出不属于记忆阵列的新颜色');
     }
-    const newColor = newColorPool[randInt(0, newColorPool.length - 1)];
+    const newColor = pickBalancedChangeColor(newColorPool);
 
     // 探测阵列颜色：仅替换变化方块那一项
     const probeColors = memColors.slice();
@@ -637,32 +661,29 @@ function endPractice() {
 // ============================================================
 //  正式实验阶段
 // ============================================================
-// 调试模式试次计划：8 试次 = 2 组 × 4 试次；每组内 SS4 × 2 + SS6 × 2，
-// 全场两种 set size 各半，每种实验条件在每组内 2 trial。
+// 调试模式共 24 个正式试次：SS4 与 SS6 各 12 次，随机分为 3 个 block（每 block 8 次）。
 function buildDebugTrials() {
     const trials = [];
-    for (let block = 0; block < 2; block++) {
-        const cell = [];
-        for (let ss of prefs.setSizes) {
-            for (let i = 0; i < 2; i++) cell.push({ setSize: ss, change: 1 });
-        }
-        shuffleArray(cell);
-        trials.push(...cell);
+    for (let ss of prefs.setSizes) {
+        for (let i = 0; i < 12; i++) trials.push({ setSize: ss, change: 1 });
     }
+    shuffleArray(trials);
     return trials;
 }
 
 function startFormal() {
     // 正式随机流独立于练习；同一匿名编号与构建版本可复现顺序。
     seedRandom(p.rndSeed + 7919);
-    // 调试组：跳过练习，8 试次分 2 组、每组 4 试次（SS4/SS6 各半）。
+    // 调试组跳过练习，仍按正式 block 休息流程完成 24 个正式试次。
     if (p.debugMode) {
+        runtimeNumBlocks = 3;
+        runtimeNumTrials = 8;
         allFormalTrials = buildDebugTrials();
         currentBlock = 1;
         startBlock();
         return;
     }
-    // 正式组为 SS4×40 + SS6×40，随机顺序，全部为 change。
+    // 正式组为 SS4×30 + SS6×30，随机顺序，全部为 change。
     let allSS = [];
     let nEachSS = prefs.nEachSS;
     for (let ss of prefs.setSizes) {
@@ -689,11 +710,11 @@ let formalTrialGlobalIdx = 0;
 
 function startBlock() {
     blockTrials = allFormalTrials.slice(
-        (currentBlock - 1) * prefs.numTrials,
-        currentBlock * prefs.numTrials
+        (currentBlock - 1) * runtimeNumTrials,
+        currentBlock * runtimeNumTrials
     );
     currentTrial = 0;
-    formalTrialGlobalIdx = (currentBlock - 1) * prefs.numTrials;
+    formalTrialGlobalIdx = (currentBlock - 1) * runtimeNumTrials;
 
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
@@ -725,7 +746,7 @@ async function runTrial() {
         TrialGlobal: formalTrialGlobalIdx + 1,
         setSize: condition.setSize,
         isChange: 1,
-        experimentType: 'CLT',
+        experimentType: EXPERIMENT_TYPE,
         studyDuration: prefs.studyDuration,
         studyDurationActual: null,
         subGroup: p.subGroup,
@@ -770,6 +791,7 @@ async function showStudyArray(condition, epoch) {
     trialData.changeItem = plan.changeIdx;
     trialData.origColorIdx = plan.origColor;
     trialData.probeColorIdx = plan.newColor;
+    trialData.changeColorRGB = JSON.stringify(colors_9[plan.probeColors[plan.changeIdx]]);
     trialData.labelMap = JSON.stringify(plan.labelMap);
     trialData.trialLabels = JSON.stringify(plan.trialLabels.map(i => LABEL_CHARS[i]));
     trialData.labelChars = LABEL_CHARS.join('');
@@ -872,6 +894,7 @@ function handleTimeout() {
     trialData.correctKey = LABEL_CHARS[trialLabels[correctLabel - 1]];
     trialData.correctColorIdx = trialPlan.probeColors[trialPlan.changeIdx];
     trialData.correctRGB = colors_9[trialData.correctColorIdx].join(',');
+    trialData.changeColorRGB = JSON.stringify(colors_9[trialPlan.probeColors[trialPlan.changeIdx]]);
     trialData.TrialStatus = 'timeout';
     trialData.CountedInK = 0;
     
@@ -914,6 +937,7 @@ function recordResponse(responseNum, keyChar) {
     trialData.correctColorIdx = correctColorIdx;
     trialData.responseRGB = clickedColorIdx !== null ? colors_9[clickedColorIdx].join(',') : null;
     trialData.correctRGB = correctColorIdx !== null ? colors_9[correctColorIdx].join(',') : null;
+    trialData.changeColorRGB = JSON.stringify(colors_9[trialPlan.probeColors[trialPlan.changeIdx]]);
 
     stimData.push(Object.assign({}, trialData));
 
@@ -950,15 +974,22 @@ function computeLowAccuracyFlag() {
     return acc !== null && acc < 50;
 }
 
+// 计算整个任务的总正确率（%），仅统计有效试次
+function taskAccuracyPct() {
+    const rows = stimData.filter(d => d.TrialStatus !== 'interrupted');
+    if (rows.length === 0) return null;
+    return Math.round(rows.reduce((s, d) => s + d.accuracy, 0) / rows.length * 100);
+}
+
 function endBlock() {
     const blockAcc = blockAccuracyPct(currentBlock);
 
     // 只统计正确率低于 50% 的 block 数量（写入结果表备查）。
     // 已取消「累计 2 个 block 低于 50% 自动结束实验」的规则：
-    // 无论正确率高低，实验都完整跑完 4 个 block，低正确率只在导出文件名上加 F。
+    // 无论正确率高低，实验都完整跑完 3 个 block，低正确率只在导出文件名上加 F。
     if (blockAcc !== null && blockAcc < 50) lowAccBlockCount++;
 
-    if (currentBlock < prefs.numBlocks) {
+    if (currentBlock < runtimeNumBlocks) {
         showBreakScreen(blockAcc);
     } else {
         finishExperiment();
@@ -1031,6 +1062,8 @@ function stripToBaseColumns(row) {
 async function finishExperiment() {
     experimentPhase = 'upload';
     enrichRows(stimData);
+    const mergedMode = !!(window.CDTMerged && window.CDTMerged.isMerged());
+    const taskAcc = taskAccuracyPct();
 
     // Excel 导出还会补充本地分组等字段，先保留原始的云端载荷，避免上传列意外变化。
     const cloudRows = !p.debugMode && supabaseClient ? stimData.map(row => ({ ...row })) : [];
@@ -1044,19 +1077,35 @@ async function finishExperiment() {
             : cloudRows.length === 0
                 ? '服务器：没有可上传的试次。'
                 : '服务器：正在上传，请暂勿关闭页面。';
+    // 合并模式：先在结束页显示本任务总正确率，再交给会话层暂存工作簿。
+    if (mergedMode) {
+        const accEl = document.getElementById('final-task-acc');
+        if (accEl) accEl.innerText = taskAcc !== null ? `本任务总正确率为 ${taskAcc}%` : '本任务暂无有效试次。';
+    }
     // 手动下载链接位于结束页；先显示结束页，不用等网络请求完成。
-    switchScreen('finished');
+    if (!mergedMode) switchScreen('finished');
 
     if (p.saveLocal && stimData.length > 0) {
         try {
             downloadXLSX();
-            localStatus.innerText = '本地 Excel：文件已生成，可从下方链接下载。';
+            localStatus.innerText = mergedMode ? '本地 Excel：本任务数据已暂存。' : '本地 Excel：文件已生成，可从下方链接下载。';
         } catch (error) {
             console.error('[CLT] 本地导出失败:', error);
             localStatus.innerText = '本地 Excel：导出失败。';
         }
     } else if (p.saveLocal) {
         localStatus.innerText = '本地 Excel：没有可导出的试次。';
+    }
+
+    if (mergedMode) {
+        try {
+            window.CDTMerged.finishTask(stimData);
+            try { if (document.exitFullscreen) await document.exitFullscreen(); } catch (error) {}
+        } catch (error) {
+            localStatus.innerText = '本地 Excel：暂存失败（' + error.message + '）。请不要关闭页面，联系主试处理。';
+            return;
+        }
+        return;
     }
 
     try {
@@ -1094,7 +1143,7 @@ const TRIAL_EXPORT_COLUMNS = [
     { header: 'SubjectID',          text: true, get: (d) => d.subjectID || p.subjectID },
     { header: 'SessionID',          text: true, get: (d) => d.sessionID || SESSION_ID },
     { header: 'ExperimentVersion',  text: true, get: (d) => d.experimentVersion || EXPERIMENT_VERSION },
-    { header: 'ExperimentType',    text: true, get: (d) => d.experimentType || 'CLT' },
+    { header: 'ExperimentType',    text: true, get: (d) => d.experimentType || EXPERIMENT_TYPE },
     { header: 'subGroup',                         get: (d) => exportNum(d.subGroup !== undefined ? d.subGroup : p.subGroup) },
     { header: 'Block',                         get: (d) => exportNum(d.block) },
     { header: 'TrialInBlock',                  get: (d) => exportNum(d.trial) },
@@ -1122,6 +1171,7 @@ const TRIAL_EXPORT_COLUMNS = [
     { header: 'ChangeItem',                    get: (d) => exportNum(d.changeItem) },
     { header: 'OrigColorIdx',                  get: (d) => exportNum(d.origColorIdx) },
     { header: 'ProbeColorIdx',                 get: (d) => exportNum(d.probeColorIdx) },
+    { header: 'ChangeColorRGB',      text: true, get: (d) => d.changeColorRGB },
     { header: 'ItemLocs',          text: true, get: (d) => d.itemLocs },
     { header: 'ItemColors',        text: true, get: (d) => d.itemColors },
     { header: 'LabelMap',          text: true, get: (d) => d.labelMap },
@@ -1243,7 +1293,7 @@ function enrichRows(rows) {
         d.subPhone = p.subPhone;
         d.rndSeed = p.rndSeed;
         d.subGroup = p.subGroup;
-        d.experimentType = 'CLT';
+        d.experimentType = EXPERIMENT_TYPE;
     }
 }
 
@@ -1366,9 +1416,9 @@ function downloadXLSX() {
     forceTextCells(kSheet, K_EXPORT_COLUMNS, ['SubjectID', 'ExperimentType', 'Condition']);
     forceTextCells(groupedSheet, groupedColumns.map(c => c.header), textCols);
 
-    // 文件名：正式实验 = 实验名称_被试编号；SS4 正确率 < 50% 时前面加 F；调试模式固定 1111.xlsx
-    const filePrefix = (!p.debugMode && ss4LowAccuracyFlag) ? 'F' : '';
-    const fileName = filePrefix + 'exp1_clt_' + p.subjectID + '.xlsx';
+    // 调试文件标记 DEBUG_；正式组 SS4 正确率低于 50% 时保留 F 标记。
+    const filePrefix = (p.debugMode ? 'DEBUG_' : '') + ((!p.debugMode && ss4LowAccuracyFlag) ? 'F' : '');
+    const fileName = filePrefix + 'clt_' + EXPERIMENT_NAME + '_' + p.subjectID + '.xlsx';
     console.log(`[CLT] 导出模式=${p.debugMode ? '调试' : '正式'} 被试编号=${p.subjectID}` +
         ` SS4平均正确率=${ss4AccuracyPct() === null ? '无数据' : ss4AccuracyPct().toFixed(1) + '%'}` +
         ` 文件名=${fileName}`);
@@ -1385,6 +1435,9 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 let lastExport = null;   // { url, fileName, size }
 
 function saveWorkbookFile(wb, fileName) {
+    if (window.CDTMerged && window.CDTMerged.isMerged()) {
+        return window.CDTMerged.saveWorkbook(wb, fileName);
+    }
     if (typeof XLSX === 'undefined') {
         throw new Error('Excel 导出库 (xlsx) 未加载');
     }
